@@ -71,6 +71,7 @@ class SessionService:
         await self._ssh.run_command(
             self._as_user(
                 f"tmux set-option -t {shlex.quote(tmux_name)} mouse on && "
+                "tmux set-option -s set-clipboard on && "
                 f"tmux set-option -t {shlex.quote(tmux_name)} history-limit 10000"
             )
         )

@@ -58,3 +58,7 @@
 ## 2026-11-23 — Raw SQL migration broke on PostgreSQL
 - **What went wrong**: migration 051 added a column named `similar` with raw `op.execute` SQL. `similar` is reserved in PostgreSQL (`SIMILAR TO`), so the backend did not start on dev-1. The tests run on SQLite, which accepts it, so every test passed.
 - **Rule**: in raw migration SQL, quote column names or avoid reserved words; `tests/unit/test_migration_identifiers.py` checks ADD/DROP/RENAME COLUMN against PostgreSQL's reserved list.
+
+## 2026-12-02 — Login link in the auth terminal could not be copied or opened
+- **What went wrong**: in the agent auth dialog, selecting the OAuth link only copied it into the tmux buffer (xterm.js had no OSC 52 handler), and clicking it opened the first row only ("Missing redirect_uri") because the web-links addon does not join rows tmux redraws without the wrap flag.
+- **Rule**: every xterm.js terminal that shows tmux goes through `setupTmuxTerminal` (`frontend/src/utils/terminalLinks.ts`): OSC 52 to the browser clipboard and links joined across full rows. tmux sessions set `set-clipboard on`.

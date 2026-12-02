@@ -280,6 +280,7 @@ async def start_agent_auth_login(
     await ssh.run_command(
         _as_user(
             f"tmux set-option -t {shlex.quote(tmux_name)} mouse on && "
+            "tmux set-option -s set-clipboard on && "
             f"tmux set-option -t {shlex.quote(tmux_name)} history-limit 10000"
         ),
         timeout=5,

@@ -7,7 +7,7 @@ import { createPortal } from "react-dom";
 import { Download, Loader2, LogIn, RefreshCw, RotateCcw, X } from "lucide-react";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
-import { WebLinksAddon } from "@xterm/addon-web-links";
+import { setupTmuxTerminal } from "../../utils/terminalLinks";
 import "@xterm/xterm/css/xterm.css";
 import { getAgentStatus, installAgentStream, startAgentAuthLogin, stopAgentAuthLogin } from "../../api";
 import type { AgentInstallStatus, AgentManagementStatus } from "../../types";
@@ -140,6 +140,7 @@ function AuthTerminalModal({
   onComplete: () => void;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const [copyNote, setCopyNote] = useState<string | null>(null);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -159,7 +160,13 @@ function AuthTerminalModal({
 
     const fitAddon = new FitAddon();
     term.loadAddon(fitAddon);
-    term.loadAddon(new WebLinksAddon());
+    setupTmuxTerminal(term, ({ ok, length }) => {
+      setCopyNote(
+        ok
+          ? `Copied ${length} characters to the clipboard`
+          : "The browser blocked clipboard access; click inside the terminal and copy again",
+      );
+    });
     term.open(el);
     fitAddon.fit();
 
@@ -214,7 +221,13 @@ function AuthTerminalModal({
         </div>
         <p className="text-xs text-gray-400 mb-3">
           Complete the authentication flow in the terminal below. Close this dialog when done.
+          Select the login link (or press <kbd>c</kbd>) to copy it, or click it to open it.
         </p>
+        {copyNote && (
+          <p data-testid="auth-copy-note" className="text-xs text-emerald-400 mb-2">
+            {copyNote}
+          </p>
+        )}
         <div ref={containerRef} className="h-96 rounded-lg overflow-hidden border border-gray-800" />
         <div className="flex justify-end mt-3 gap-2">
           <button

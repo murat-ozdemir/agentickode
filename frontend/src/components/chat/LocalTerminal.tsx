@@ -5,7 +5,7 @@
 import { useEffect, useRef } from "react";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
-import { WebLinksAddon } from "@xterm/addon-web-links";
+import { setupTmuxTerminal } from "../../utils/terminalLinks";
 import "@xterm/xterm/css/xterm.css";
 
 interface LocalTerminalProps {
@@ -47,7 +47,7 @@ export default function LocalTerminal({ agentName, tmuxName, onDisconnect }: Loc
 
     const fitAddon = new FitAddon();
     term.loadAddon(fitAddon);
-    term.loadAddon(new WebLinksAddon());
+    setupTmuxTerminal(term);
     term.open(el);
     fitAddon.fit();
 

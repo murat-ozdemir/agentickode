@@ -125,6 +125,7 @@ async def create_local_session(
     await asyncio.create_subprocess_shell(
         _tmux(
             f"tmux set-option -t {tmux_name} mouse on && "
+            "tmux set-option -s set-clipboard on && "
             f"tmux set-option -t {tmux_name} history-limit 10000",
             run_as_user,
         ),
@@ -239,6 +240,7 @@ async def resume_local_session(
     await asyncio.create_subprocess_shell(
         _tmux(
             f"tmux set-option -t {session.tmux_name} mouse on && "
+            "tmux set-option -s set-clipboard on && "
             f"tmux set-option -t {session.tmux_name} history-limit 10000",
             run_as_user,
         ),

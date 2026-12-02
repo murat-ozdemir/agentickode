@@ -7,7 +7,7 @@ import { createPortal } from "react-dom";
 import { X, Terminal as TerminalIcon, Play, Pause, CheckCircle } from "lucide-react";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
-import { WebLinksAddon } from "@xterm/addon-web-links";
+import { setupTmuxTerminal } from "../../utils/terminalLinks";
 import "@xterm/xterm/css/xterm.css";
 import { runTerminalAction } from "../../api";
 
@@ -43,7 +43,7 @@ export default function RunTerminalDrawer({ runId, workspacePath, onClose, onAct
 
     const fitAddon = new FitAddon();
     term.loadAddon(fitAddon);
-    term.loadAddon(new WebLinksAddon());
+    setupTmuxTerminal(term);
     term.open(el);
     fitAddon.fit();
 
