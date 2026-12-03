@@ -48,6 +48,8 @@ POLICY = f"""## Kod grafiği (`{NAME}`)
 Kodu keşfederken:
 1. Prompt'ta "Kod grafiği bağlam paketi" varsa `graph_continue` çalıştırılmıştır, oradan başla.
    Yoksa önce `graph_continue` çağır (görev, sınıf ve metot adlarıyla); ondan önce başka araç yok.
+   Codex kod modunda araç `tools.mcp__bimetri_graph__graph_continue({{task: ...}})`; araç
+   listesinde arama yapma.
 2. Önerileri `graph_read` ile tek tek oku; `why`'daki `[read: ~N chars]` maliyettir, gerekmeyeni
    atla. Büyük dosya ana hat olarak gelir; kodu `yol::Sembol` ya da `yol:BAŞ-SON` ile iste.
    Dosyayı Read ya da `cat`/`sed` ile baştan sona okuma; düzenleyeceğin yer için Read'i offset
@@ -62,6 +64,9 @@ Kodu keşfederken:
 6. Sınırlar yalnızca keşif içindir; düzenleme, derleme, test ve git serbest.
 7. Her tur tüm bağlamı yeniden gönderir; derleme ve test çıktısını kısa tut: `mvn -q`,
    `./mvnw -q`, uzun çıktıda `2>&1 | tail -n 60`. Hatada yalnızca ilgili kısmı oku.
+8. Uzun derlemeyi tek turda bekle: Codex'te komut `session_id` ile dönerse `write_stdin`'i boş
+   girdi ve `yield_time_ms: 300000` ile bir kez çağır (süreç bitince erken döner); 30 sn'lik
+   tekrarlı yoklama yapma. Claude'da Bash'e `timeout` ver (en çok 600000).
 
 Grafik son temiz commit'e göredir; senin değişikliklerin grafikte yoktur."""
 _CODEX_TABLE = re.compile(r"^\[mcp_servers\.(?:\"bimetri-graph\"|bimetri-graph)[.\]]")

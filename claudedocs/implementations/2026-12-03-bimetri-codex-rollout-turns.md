@@ -47,3 +47,11 @@ like the graph call log. Thread ids are checked against `[0-9a-fA-F-]` before th
 - Codex subagents (`multi_agent`, on by default) run only when the prompt or AGENTS.md asks;
   their turns are counted apart (`subagent_turns`), since they spend quota too.
 - No zstd on the worker: compressed rollouts are skipped and `turns` keeps the estimate.
+- Workers have zstd and codex-cli 0.163.0. From a laptop with admin keys only:
+  `agent-graph-mcp.sh --sudo stats RUN_ID agent1-local ...` (sudo asks for the password there).
+- Run 363 (first real check): 13 turns (estimate said 9), 24.5k context per turn. One turn
+  searched the tool list for the graph tool, three polled a Maven build every 30 s. The graph
+  policy now names `tools.mcp__bimetri_graph__graph_continue` and says to wait once with
+  `write_stdin` `yield_time_ms: 300000`: `exec_command` waits 30 s at most, an empty
+  `write_stdin` up to the 300 s background limit and returns when the process exits
+  (codex-rs `unified_exec`).

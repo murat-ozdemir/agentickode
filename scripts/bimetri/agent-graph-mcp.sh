@@ -31,7 +31,10 @@
 #          --repo <clone on the worker> (default /workspaces/Bienport-IoT/platform-backend),
 #          --dry-run (print the SSH commands, run nothing),
 #          --direct (HOST is an SSH destination that logs in as the worker user, e.g. an
-#          ~/.ssh/config alias; no root, --user and --key unused). Safe to run again.
+#          ~/.ssh/config alias; no root, --user and --key unused),
+#          --sudo (stats only: HOST is an ~/.ssh/config alias of an admin login such as
+#          agent1-local; the report runs through sudo -u <worker user>, which asks for that
+#          login's password on the worker; --key unused). Safe to run again.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
@@ -40,6 +43,7 @@ key=.ssh/id_ed25519
 repo=/workspaces/Bienport-IoT/platform-backend
 dry_run=0
 direct=0
+sudo=0
 action=""
 arg=""
 hosts=()
@@ -50,6 +54,7 @@ while [ $# -gt 0 ]; do
     --repo) repo=$2; shift 2 ;;
     --dry-run) dry_run=1; shift ;;
     --direct) direct=1; shift ;;
+    --sudo) sudo=1; shift ;;
     -*) echo "unknown option: $1" >&2; exit 2 ;;
     *)
       if [ -z "$action" ]; then action=$1
@@ -58,7 +63,7 @@ while [ $# -gt 0 ]; do
       shift ;;
   esac
 done
-usage="usage: $0 [--user U] [--key FILE] [--repo PATH] [--dry-run] [--direct] install|update|mode MODE|stats RUN_ID HOST..."
+usage="usage: $0 [--user U] [--key FILE] [--repo PATH] [--dry-run] [--direct] [--sudo] install|update|mode MODE|stats RUN_ID HOST..."
 case "$action" in
   install | update) ;;
   mode) case "$arg" in none | graphify) ;; *) echo "$usage" >&2; exit 2 ;; esac ;;
@@ -66,6 +71,7 @@ case "$action" in
   *) echo "$usage" >&2; exit 2 ;;
 esac
 [ ${#hosts[@]} -gt 0 ] || { echo "$usage" >&2; exit 2; }
+[ $sudo = 0 ] || [ "$action" = stats ] || { echo "$usage" >&2; exit 2; }
 
 # One program from three files: gate, config, then main, without their imports of each other.
 program_file=scripts/bimetri/_agent_graph_mcp.py
@@ -108,6 +114,10 @@ if [ $direct = 1 ]; then
   codex_hook="echo $(printf %q "codex hook: skipped (/etc/codex needs root; run without --direct)")"
   target=()
 fi
+if [ $sudo = 1 ]; then
+  as_worker="sudo -u $worker_user python3 -c $(printf %q "$program")"
+  target=(-t)  # sudo asks for the password on the terminal
+fi
 case "$action" in
   install) commands=("$as_worker install" "$as_worker update all $(printf %q "$repo")") ;;
   update) commands=("$as_worker update all $(printf %q "$repo")") ;;
@@ -119,7 +129,7 @@ esac
 for host in "${hosts[@]}"; do
   echo "== $host"
   destination=$host
-  if [ $direct = 0 ]; then destination=root@$host; fi
+  if [ $direct = 0 ] && [ $sudo = 0 ]; then destination=root@$host; fi
   for i in "${!commands[@]}"; do
     if [ $dry_run = 1 ]; then
       # The program texts are long; show their file names instead.
@@ -127,6 +137,8 @@ for host in "${hosts[@]}"; do
       echo "ssh ${target[*]:+${target[*]} }$destination ${shown//"$(printf %q "$hook_program")"/<$hook_file>}"
     elif [ "$action" = install ] && [ "$i" = 0 ]; then
       bundle | ssh "${target[@]}" "$destination" "${commands[$i]}"
+    elif [ $sudo = 1 ]; then
+      ssh "${target[@]}" "$destination" "${commands[$i]}"
     else
       ssh "${target[@]}" "$destination" "${commands[$i]}" < /dev/null
     fi

@@ -226,6 +226,12 @@ class TestShellScript:
         )
         assert done.stdout.count(expected) == 2
 
+    def test_sudo_logs_in_with_the_alias_and_asks_for_the_password_there(self):
+        done = self.run("--dry-run", "--sudo", "stats", "363", "agent1-local")
+        expected = "ssh -t agent1-local sudo -u coder python3 -c <scripts/bimetri/_agent_run_stats"
+        assert done.returncode == 0 and expected in done.stdout and "root@" not in done.stdout
+        assert self.run("--dry-run", "--sudo", "mode", "none", "h1").returncode == 2
+
     def test_stats_needs_a_numeric_run_id(self):
         done = self.run("--dry-run", "stats", "h1")
         assert done.returncode == 2 and "usage" in done.stderr

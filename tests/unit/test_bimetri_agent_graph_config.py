@@ -145,6 +145,8 @@ class TestPolicy:
             "fallback_rg",
             "max_supplementary_greps",
             "max_supplementary_files",
+            "tools.mcp__bimetri_graph__graph_continue({task: ...})",  # run 363: no tool search
+            "yield_time_ms: 300000",  # one wait for a long build, not 30 s polls
         ):
             assert f"`{word}`" in config.POLICY
 
