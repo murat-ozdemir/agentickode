@@ -28,7 +28,7 @@ from backend.repositories.flow_prompt_repo import FlowPromptRepository
 from backend.services.adapters._bimetri_codex import add_credits
 from backend.services.container import ServiceContainer
 from backend.worker.broadcaster import broadcaster
-from backend.worker.flow._bimetri_agent_rules import FIX_RULES, TEST_RULES
+from backend.worker.flow._bimetri_agent_rules import BUILD_RULES, FIX_RULES, TEST_RULES
 from backend.worker.flow._bimetri_codex_turns import add_turns as codex_turns
 from backend.worker.flow._bimetri_graph_calls import collect as graph_calls
 from backend.worker.flow._bimetri_graph_calls import discard_stale, run_env
@@ -271,6 +271,7 @@ async def execute_flow_prompt(
                 "- Push etme, PR açma; PR'ı platform açar. Son mesajında PR'dan söz etme.\n"
                 "- Son mesajını Türkçe yaz (ç, ğ, ı, ö, ş, ü); bu mesaj PR açıklamasına konur.\n"
             )
+            prompt += BUILD_RULES  # bimetri: build via the multi-module entry point
             if (run.task_source_meta or {}).get("review_mode") == "fix":
                 prompt += FIX_RULES
                 prompt += await kapsam_eki(run, session, "duzeltme")

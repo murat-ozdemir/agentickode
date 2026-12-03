@@ -19,6 +19,29 @@ TARGETED_IT = (
     "-Dit.test=<Sınıf>IT -Dfailsafe.failIfNoSpecifiedTests=false`"
 )
 
+# Build through the repo's multi-module entry point; an in-repo module's new version is not
+# published yet, so a standalone build of a dependent fails and is not an environment problem.
+# Language-agnostic: added to the code, fix and test runs.
+BUILD_RULES = (
+    "\n\n## Derleme kuralları (yukarıdakilerden ve AGENTS.md'den önceliklidir)\n"
+    "- Derlemeyi ve testleri repo kökünden, derleme aracının çok modüllü (toplu) yoluyla çalıştır; "
+    "bu yol modüllerin repo içindeki bağımlılıklarını kaynaktan derler.\n"
+    "- Çok modüllü bir repoda kökten derleme geçtiyse modülleri ayrıca tek tek derleme; kök "
+    "derleme onları zaten kapsar. Tek bir modülü hedeflemen gerekirse bunu da kökten, aracın "
+    "modül seçimiyle yap (ör. Maven `-pl <modül> -am`, Gradle `:<modül>:build`, npm/pnpm/yarn "
+    "workspace, Cargo `-p <paket>`).\n"
+    "- Bir alt projeyi kendi dizininden ya da kendi derleme dosyasını göstererek tek başına "
+    "derleme (ör. `-f <dizin>/pom.xml`, `cd <modül> && ...`).\n"
+    "- Kaynağı bu repoda olan bir modülün bu PR'daki yeni sürümü dış paket deposunda henüz "
+    "yoktur; bu beklenen bir durumdur, ortam sorunu değildir. Tek başına derlemede bu yüzden "
+    "alınan 'bulunamadı', 401, 403 ya da 404 hatası 'Test edilemedi' sebebi sayılmaz.\n"
+    "- Bir modül toplu derlemeye dahil değilse (kök derleme dosyasında listelenmiyorsa) ve "
+    "repodaki yayınlanmamış bir sürüme bağlıysa doğrulanamaz. Bunu tahminle geçme: raporda "
+    "modülün toplu derlemeye eklenmesi gerektiğini yaz.\n"
+    "- Zincir defterindeki ve önceki koşu çıktılarındaki 'derlenemedi', 'doğrulanamadı' notlarını "
+    "bu commit'te yeniden dene; engelin hâlâ geçerli olduğunu görmeden aynen aktarma.\n"
+)
+
 TEST_RULES = (
     "\n\n## Test ajanı kuralları (yukarıdakilerden önceliklidir)\n"
     "- Sen test ajanısın. Görevin issue'nun kabul kriterlerinin karşılandığını hedefli testlerle "
@@ -54,8 +77,9 @@ TEST_RULES = (
     "beklenen, gerçekleşen ve olası neden; sonra '### Öneriler'.\n"
     "- Son mesajının son satırı tam olarak şunlardan biri olsun: '**Sonuç:** Testler geçti', "
     "'**Sonuç:** Testler kaldı', '**Sonuç:** Test edilemedi'. Ortam yüzünden (Docker, JDK, "
-    "bağımlılık indirme, test veritabanı) çalıştıramadıysan 'Test edilemedi'.\n"
-)
+    "dış bağımlılık indirme, test veritabanı) çalıştıramadıysan 'Test edilemedi'. Repodaki bir "
+    "modülün yayınlanmamış sürümü ortam sorunu değildir (Derleme kuralları).\n"
+) + BUILD_RULES
 
 FIX_RULES = (
     "\n\n## Düzeltme turu test kuralları (yukarıdakilerden ve AGENTS.md'den önceliklidir)\n"

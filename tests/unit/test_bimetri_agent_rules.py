@@ -6,6 +6,7 @@
 
 from backend.worker.flow import executor
 from backend.worker.flow._bimetri_agent_rules import (
+    BUILD_RULES,
     FIX_RULES,
     TARGETED_IT,
     TARGETED_TEST,
@@ -52,3 +53,30 @@ class TestFixRules:
 
     def test_executor_uses_the_module_rules(self):
         assert executor.FIX_RULES is FIX_RULES
+
+
+class TestBuildRules:
+    def test_builds_from_the_root_through_the_multi_module_path(self):
+        assert "repo kökünden" in BUILD_RULES
+        assert "kökten derleme geçtiyse modülleri ayrıca tek tek derleme" in BUILD_RULES
+        assert "`-pl <modül> -am`" in BUILD_RULES and "`:<modül>:build`" in BUILD_RULES
+
+    def test_forbids_standalone_sub_project_builds(self):
+        assert "tek başına derleme" in BUILD_RULES
+        assert "`-f <dizin>/pom.xml`" in BUILD_RULES and "`cd <modül> && ...`" in BUILD_RULES
+
+    def test_unpublished_in_repo_version_is_not_an_environment_problem(self):
+        assert "dış paket deposunda henüz yoktur" in BUILD_RULES
+        assert "'Test edilemedi' sebebi sayılmaz" in BUILD_RULES
+        assert "toplu derlemeye eklenmesi gerektiğini yaz" in BUILD_RULES
+
+    def test_rechecks_earlier_build_notes_on_the_current_commit(self):
+        assert "bu commit'te yeniden dene" in BUILD_RULES
+
+    def test_test_rules_include_build_rules(self):
+        assert TEST_RULES.endswith(BUILD_RULES)
+        assert "dış bağımlılık indirme" in TEST_RULES
+        assert "yayınlanmamış sürümü ortam sorunu değildir" in TEST_RULES
+
+    def test_executor_uses_the_module_rules(self):
+        assert executor.BUILD_RULES is BUILD_RULES
