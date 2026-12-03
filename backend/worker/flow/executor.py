@@ -254,6 +254,7 @@ async def execute_flow_prompt(
                 "- En sona tek satır: '**Sonuç:** Birleştirilebilir' ya da '**Sonuç:** Değişiklik gerekli'.\n"
                 "- Kod değiştirme.\n"
             )
+            prompt += BUILD_RULES  # bimetri: no findings from standalone builds or stale notes
             if review_cwd:
                 prompt += REVIEW_CLONE_RULES
             prompt += await kapsam_eki(run, session, "inceleme")

@@ -21,7 +21,7 @@ TARGETED_IT = (
 
 # Build through the repo's multi-module entry point; an in-repo module's new version is not
 # published yet, so a standalone build of a dependent fails and is not an environment problem.
-# Language-agnostic: added to the code, fix and test runs.
+# Language-agnostic: added to the code, fix, test and review runs.
 BUILD_RULES = (
     "\n\n## Derleme kuralları (yukarıdakilerden ve AGENTS.md'den önceliklidir)\n"
     "- Derlemeyi ve testleri repo kökünden, derleme aracının çok modüllü (toplu) yoluyla çalıştır; "
@@ -33,13 +33,15 @@ BUILD_RULES = (
     "- Bir alt projeyi kendi dizininden ya da kendi derleme dosyasını göstererek tek başına "
     "derleme (ör. `-f <dizin>/pom.xml`, `cd <modül> && ...`).\n"
     "- Kaynağı bu repoda olan bir modülün bu PR'daki yeni sürümü dış paket deposunda henüz "
-    "yoktur; bu beklenen bir durumdur, ortam sorunu değildir. Tek başına derlemede bu yüzden "
-    "alınan 'bulunamadı', 401, 403 ya da 404 hatası 'Test edilemedi' sebebi sayılmaz.\n"
+    "yoktur; bu beklenen bir durumdur, ne ortam sorunu ne de PR kusurudur. Tek başına derlemede "
+    "bu yüzden alınan 'bulunamadı', 401, 403 ya da 404 hatası 'Test edilemedi' sebebi ya da "
+    "inceleme bulgusu sayılmaz.\n"
     "- Bir modül toplu derlemeye dahil değilse (kök derleme dosyasında listelenmiyorsa) ve "
     "repodaki yayınlanmamış bir sürüme bağlıysa doğrulanamaz. Bunu tahminle geçme: raporda "
     "modülün toplu derlemeye eklenmesi gerektiğini yaz.\n"
-    "- Zincir defterindeki ve önceki koşu çıktılarındaki 'derlenemedi', 'doğrulanamadı' notlarını "
-    "bu commit'te yeniden dene; engelin hâlâ geçerli olduğunu görmeden aynen aktarma.\n"
+    "- Zincir defterindeki, önceki koşu çıktılarındaki ve PR yorumlarındaki 'derlenemedi', "
+    "'doğrulanamadı' notlarını bu commit'te yeniden dene; engelin hâlâ geçerli olduğunu görmeden "
+    "engel ya da bulgu olarak aktarma.\n"
 )
 
 TEST_RULES = (

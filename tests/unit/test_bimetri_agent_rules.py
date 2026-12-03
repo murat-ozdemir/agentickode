@@ -4,6 +4,8 @@
 
 """bimetri patch (loop efficiency items 1-2): test and fix agent prompt rules."""
 
+import inspect
+
 from backend.worker.flow import executor
 from backend.worker.flow._bimetri_agent_rules import (
     BUILD_RULES,
@@ -67,11 +69,14 @@ class TestBuildRules:
 
     def test_unpublished_in_repo_version_is_not_an_environment_problem(self):
         assert "dış paket deposunda henüz yoktur" in BUILD_RULES
-        assert "'Test edilemedi' sebebi sayılmaz" in BUILD_RULES
+        assert "ne ortam sorunu ne de PR kusurudur" in BUILD_RULES
+        assert "'Test edilemedi' sebebi ya da inceleme bulgusu sayılmaz" in BUILD_RULES
         assert "toplu derlemeye eklenmesi gerektiğini yaz" in BUILD_RULES
 
     def test_rechecks_earlier_build_notes_on_the_current_commit(self):
+        assert "PR yorumlarındaki" in BUILD_RULES
         assert "bu commit'te yeniden dene" in BUILD_RULES
+        assert "engel ya da bulgu olarak aktarma" in BUILD_RULES
 
     def test_test_rules_include_build_rules(self):
         assert TEST_RULES.endswith(BUILD_RULES)
@@ -80,3 +85,7 @@ class TestBuildRules:
 
     def test_executor_uses_the_module_rules(self):
         assert executor.BUILD_RULES is BUILD_RULES
+
+    def test_code_fix_and_review_runs_get_build_rules(self):
+        source = inspect.getsource(executor.execute_flow_prompt)
+        assert source.count("prompt += BUILD_RULES") == 2  # review, code/fix; test via TEST_RULES
