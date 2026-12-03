@@ -6,8 +6,8 @@ agent-graph-mcp.sh ships this file first in the worker program; `mode graphify` 
            on the grep budget graph_continue returned. The first search past it is denied with a
            pointer to graph_callers; after that searches go through (run #95: a hard stop made
            the agent give up on listing every caller).
-           Reading a whole large source file (Read without a short limit, or cat/sed/head in the
-           shell) is denied once per file with a pointer to graph_read's outline; the same read
+           Reading a whole large source file (Read without a short limit, or cat/sed/head/awk in
+           the shell, after any `cd` in the same line) is denied once per file with a pointer to graph_read's outline; the same read
            again goes through (graf tasarruf planı Faz 1).
     mark   after graph_continue: write its max_supplementary_greps to the session's marker.
     read   Codex's shell hook (/etc/codex/hooks.json, _codex_read_hook.py): only the whole-read
@@ -61,6 +61,8 @@ SOURCE_SUFFIXES = (".java", ".kt", ".kts", ".py", ".ts", ".tsx", ".js", ".jsx", 
 SOURCE_SUFFIXES += (".scala", ".groovy")
 _SPAN = re.compile(r"(\d+),(\d+)p")
 _COUNT = re.compile(r"(?:-n\s*|-)(\d+)\b")
+# awk line ranges: NR<=300, NR>=10&&NR<=300, NR==10,NR==300 (spaces removed first)
+_AWK_SPAN = re.compile(r"(?:NR(?:>=?|==)(?P<start>\d+)(?:&&|,))?NR(?:<=?|==)(?P<end>\d+)")
 
 
 def searches(command: str) -> bool:
@@ -93,17 +95,49 @@ def _spend(marker: Path) -> bool:
     return left > 0
 
 
+def _awk_reads(words: list) -> list:
+    """Files an awk line prints whole or more than READ_LINES of (`awk 1 f`, `awk 'NR<=300' f`).
+    A pattern that picks lines (`awk '/public/ {print}' f`) is a filter, like grep."""
+    args, i = [], 1
+    while i < len(words):
+        if words[i] in ("-F", "-v", "-f"):
+            i += 2
+            continue
+        if not words[i].startswith("-"):
+            args.append(words[i])
+        i += 1
+    if len(args) < 2:
+        return []
+    program = "".join(args[0].split())
+    if program in ("1", "{print}", "{print$0}"):
+        return args[1:]
+    span = _AWK_SPAN.fullmatch(program)
+    if span and int(span["end"]) - int(span["start"] or 1) > READ_LINES:
+        return args[1:]
+    return []
+
+
 def reads(tool: str, tool_input: dict, cwd: str) -> list:
-    """Large source files a Read or shell line would read whole (or more than READ_LINES of)."""
+    """Large source files a Read or shell line would read whole (or more than READ_LINES of).
+    A `cd DIR` earlier in the shell line moves where later relative paths are looked up (run 345:
+    `cd .../tcw242 && sed -n '1,206p' Tcw242CommandMapper.java` went through)."""
     found = []
+    start = Path(cwd or ".")
     if tool == "Read":
         limit = tool_input.get("limit")
         if not isinstance(limit, int) or limit > READ_LINES:
-            found.append(str(tool_input.get("file_path", "")))
+            found.append((str(tool_input.get("file_path", "")), start))
+    root = start
     for part in _COMMANDS.split(str(tool_input.get("command", ""))) if tool == "Bash" else []:
         stages = part.split("|")
-        words = [w.strip("'\"") for w in stages[0].split() if not re.match(r"\w+=", w)]
+        words = [w.strip("'\"") for w in _words(stages[0]) if not re.match(r"\w+=(?!=)", w)]
         name = words[0].rsplit("/", 1)[-1] if words else ""
+        if name == "cd" and len(words) > 1:
+            root = root / Path(os.path.expanduser(words[1]))
+            continue
+        if name == "awk" and not any(w[:1] in "<>" for w in words):
+            found += [(w, root) for w in _awk_reads(words)]
+            continue
         if name not in READ_COMMANDS or any(w[:1] in "<>" or w[:2] == "2>" for w in words):
             continue
         if name in ("cat", "bat", "nl") and len(stages) > 1:
@@ -113,9 +147,21 @@ def reads(tool: str, tool_input: dict, cwd: str) -> list:
             continue
         if name in ("head", "tail") and not (count and int(count[1]) > READ_LINES):
             continue
-        found += [w for w in words[1:] if not w.startswith("-") and not _SPAN.fullmatch(w)]
-    root = Path(cwd or ".")
-    return [p for p in found if Path(p).suffix in SOURCE_SUFFIXES and _large(root / p)]
+        found += [(w, root) for w in words[1:] if not w.startswith("-") and not _SPAN.fullmatch(w)]
+    # A cd that failed leaves the shell where it was: try the session's directory as well.
+    return [
+        p
+        for p, base in found
+        if Path(p).suffix in SOURCE_SUFFIXES and (_large(base / p) or _large(start / p))
+    ]
+
+
+def _words(text: str) -> list:
+    """Shell words; quotes kept whole (an awk program has spaces), plain split if unbalanced."""
+    try:
+        return shlex.split(text)
+    except ValueError:
+        return text.split()
 
 
 def _large(path: Path) -> bool:

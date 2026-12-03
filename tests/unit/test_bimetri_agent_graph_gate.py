@@ -152,6 +152,27 @@ class TestWholeReads:
     def test_spots_small_files_and_writes_are_free(self, clone, tool, tool_input):
         assert gate_module.reads(tool, tool_input, str(clone)) == []
 
+    @pytest.mark.parametrize(
+        ("command", "found"),
+        [
+            # run 345: the agent moved next to the file and read it from there.
+            ("cd src && sed -n '1,206p' Big.java", ["Big.java"]),
+            ("cd src; cat Big.java", ["Big.java"]),
+            (f"cd {'{root}'}/src && cat Big.java && cat Small.java", ["Big.java"]),
+            ("awk 1 src/Big.java", ["src/Big.java"]),
+            ("awk '{ print }' src/Big.java", ["src/Big.java"]),
+            ("awk 'NR<=300' src/Big.java", ["src/Big.java"]),
+            ("awk -F: 'NR==10,NR==300' src/Big.java", ["src/Big.java"]),
+            ("awk '/public/ {print NR\": \"$0}' src/Big.java", []),
+            ("awk 'NR<=60' src/Big.java", []),
+            ("cd src && cat Small.java", []),
+            ("cd src && cat ../README.md", []),
+        ],
+    )
+    def test_cd_and_awk_reads(self, clone, command, found):
+        command = command.replace("{root}", str(clone))
+        assert gate_module.reads("Bash", {"command": command}, str(clone)) == found
+
     def test_denied_once_per_file_then_it_goes_through(self, clone, capsys):
         mark(clone, 2)
         read = {"file_path": str(clone / "src/Big.java")}
