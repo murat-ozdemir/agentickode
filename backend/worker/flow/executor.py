@@ -29,6 +29,7 @@ from backend.services.adapters._bimetri_codex import add_credits
 from backend.services.container import ServiceContainer
 from backend.worker.broadcaster import broadcaster
 from backend.worker.flow._bimetri_agent_rules import FIX_RULES, TEST_RULES
+from backend.worker.flow._bimetri_codex_turns import add_turns as codex_turns
 from backend.worker.flow._bimetri_graph_calls import collect as graph_calls
 from backend.worker.flow._bimetri_graph_calls import discard_stale, run_env
 from backend.worker.flow._bimetri_graph_pack import context_pack, task_text
@@ -71,6 +72,12 @@ _USAGE_EXTRAS = (
     "reasoning_output_tokens",
     "codex_credits",
     "billing",
+    "codex_thread",
+    "turn_input_max",
+    "turn_input_avg",
+    "subagents",
+    "subagent_turns",
+    "subagent_input_tokens",
 )
 
 
@@ -431,6 +438,7 @@ async def execute_flow_prompt(
             _bimetri_cagri_kaydi(run, session, _ajan, flow.name, _t0, {"graph": _graph}, _exc)
             raise
         add_credits(result.get("usage"), model, env)
+        await codex_turns(resolved.adapter, result.get("usage"))  # bimetri patch: real turns
         _graph = await graph_calls(resolved.adapter, run.id)
         _bimetri_cagri_kaydi(
             run, session, _ajan, flow.name, _t0, {**result, "model": model, "graph": _graph}, None

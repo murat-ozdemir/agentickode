@@ -4,6 +4,37 @@ Persistent record of what was built, when, and by whom.
 
 ---
 
+## 2026-12-03 — bimetri: real Codex turns and per-turn context from the rollout
+
+**Tests**: Codex rollout/turns, run stats (Claude and Codex), Codex parsing and graph calls unit
+tests passing (54); all unit tests 1611 passing, 137 errors only from `fastmcp` missing locally;
+ruff clean on the edited files
+
+- `backend/worker/flow/_bimetri_codex_rollout.py`, `_bimetri_codex_turns.py` (new) — the
+  executor reads the call's rollout on the worker over SSH: `turns` = model requests (was tool
+  items + 1), `turn_input_max`/`_avg`, `subagents`, `subagent_turns`, `subagent_input_tokens`
+- `backend/services/adapters/_bimetri_codex.py` — `codex_thread` from `thread.started`
+- `scripts/bimetri/_agent_run_stats_codex.py` (new), `_agent_run_stats.py`, `agent-graph-mcp.sh`
+  — `stats` reports Codex rollouts too; "context per turn" for both agents
+- Doc: `claudedocs/implementations/2026-12-03-bimetri-codex-rollout-turns.md`
+
+---
+
+## 2026-12-03 — bimetri: gate follows `cd` and awk; stats lists every call per turn
+
+**Tests**: graph gate, run stats and Codex read hook unit tests passing (79). Full suites not run
+
+- `scripts/bimetri/_agent_graph_gate.py` — a `cd DIR` earlier in the shell line moves where
+  later relative paths are looked up (run 345 read `Tcw242CommandMapper.java` whole with
+  `cd .../tcw242 && sed -n '1,206p' ...`); `awk 1`, `awk '{print}'` and NR ranges over 80 lines
+  count as whole reads, a line-picking pattern stays a filter; `NR==` is no longer dropped as a
+  `VAR=value` word
+- `scripts/bimetri/_agent_run_stats.py` — every tool call in order with its turn, the characters
+  its result put into the context, `!` for an error or refusal, and what it asked for (Read path
+  with offset/limit, command, arguments); per tool context sums; responses with several tool calls
+
+---
+
 ## 2026-11-23 — bimetri: context pack, previous attempt, turn cap (fork, graf tasarruf planı Faz 2)
 
 **Tests**: graph pack/flow/budget/gate/mcp/config/calls, agent step, flow prompts, PR context,

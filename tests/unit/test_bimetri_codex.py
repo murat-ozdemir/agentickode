@@ -55,6 +55,7 @@ class TestParseJsonl:
         assert usage["cost_usd"] is None
         assert usage["billing"] == "chatgpt"
         assert usage["turns"] == 2  # one command plus the final answer
+        assert usage["codex_thread"] == "t1"  # the worker's rollout gives the real turns
 
     def test_plain_text_is_not_codex_jsonl(self):
         assert parse_jsonl("just the final message\n") is None

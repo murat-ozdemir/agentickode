@@ -23,8 +23,9 @@
 #          `claude mcp list` inside --repo, where serve can find the clone; that also brings the
 #          graph up to date.
 # update:  incremental update of the graph for --repo, with timings.
-# stats RUN_ID: tool calls (graph calls apart), tokens with the cache split and duration of that
-#          run's Claude transcript, which only the worker user can read (_agent_run_stats.py).
+# stats RUN_ID: tool calls (graph calls apart), tokens with the cache split, turns, context per
+#          turn and duration of that run's Claude transcript and Codex rollout, which only the
+#          worker user can read (_agent_run_stats.py, _agent_run_stats_codex.py).
 #          Ask every worker; those that did not run it say so.
 # Options: --user <worker user> (default coder), --key <SSH key> (default .ssh/id_ed25519),
 #          --repo <clone on the worker> (default /workspaces/Bienport-IoT/platform-backend),
@@ -69,8 +70,11 @@ esac
 # One program from three files: gate, config, then main, without their imports of each other.
 program_file=scripts/bimetri/_agent_graph_mcp.py
 if [ "$action" = stats ]; then
-  program_file=scripts/bimetri/_agent_run_stats.py
-  program=$(cat "$program_file")
+  # Rollout reader (shared with the backend), Claude report, Codex report.
+  program_file=scripts/bimetri/_agent_run_stats_codex.py
+  program=$(cat backend/worker/flow/_bimetri_codex_rollout.py
+    grep -v '# bundle: drop$' scripts/bimetri/_agent_run_stats.py
+    grep -v '# bundle: drop$' "$program_file")
 else
   program=$(cat scripts/bimetri/_agent_graph_gate.py
     grep -v '# bundle: drop$' scripts/bimetri/_agent_graph_config.py

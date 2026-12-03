@@ -81,8 +81,10 @@ def parse_jsonl(stdout: str) -> tuple[str | None, dict[str, Any]] | None:
     ``cached_input_tokens`` is part of ``input_tokens``. Usage is summed over
     ``turn.completed`` events (``codex exec`` runs a single turn). ``turns`` counts the model's
     steps as Claude's ``num_turns`` does: one per tool item (command, file change, MCP call, ...)
-    plus the final answer. ``shell_reads`` counts commands that print a source file. When the turn failed, the message is the failure text instead, so
-    the run-stopped comment shows the real reason.
+    plus the final answer; an estimate, as one turn can run several commands, which the worker's
+    rollout replaces (_bimetri_codex_turns, keyed by ``codex_thread``, the ``thread.started``
+    id). ``shell_reads`` counts commands that print a source file. When the turn failed, the
+    message is the failure text instead, so the run-stopped comment shows the real reason.
     """
     events = _events(stdout)
     if not any(e["type"] in _CODEX_EVENTS for e in events):
@@ -91,8 +93,11 @@ def parse_jsonl(stdout: str) -> tuple[str | None, dict[str, Any]] | None:
     totals: dict[str, int] = dict.fromkeys(_TOKEN_KEYS, 0)
     has_usage = False
     tool_items = shell_reads = 0
+    thread = None
     for event in events:
         item = event.get("item")
+        if event["type"] == "thread.started" and isinstance(event.get("thread_id"), str):
+            thread = event["thread_id"]
         if (
             event["type"] == "item.completed"
             and isinstance(item, dict)
@@ -110,6 +115,8 @@ def parse_jsonl(stdout: str) -> tuple[str | None, dict[str, Any]] | None:
             for key in _TOKEN_KEYS:
                 totals[key] += int(usage.get(key) or 0)
     result: dict[str, Any] = {"cost_usd": None, "billing": "chatgpt"}
+    if thread:
+        result["codex_thread"] = thread
     if has_usage:
         result.update(totals)
         result["turns"] = tool_items + 1

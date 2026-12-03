@@ -30,8 +30,16 @@ def reply(msg_id, blocks, stamp, usage=None):
     return {"type": "assistant", "timestamp": stamp, "message": message}
 
 
-def tool(name, **kwargs):
-    return {"type": "tool_use", "name": name, "input": kwargs}
+def tool(name, tool_id=None, **kwargs):
+    block = {"type": "tool_use", "name": name, "input": kwargs}
+    if tool_id:
+        block["id"] = tool_id
+    return block
+
+
+def result(tool_id, content, error=False):
+    block = {"type": "tool_result", "tool_use_id": tool_id, "content": content, "is_error": error}
+    return {"type": "user", "message": {"role": "user", "content": [block]}}
 
 
 def write(path, records):
@@ -88,6 +96,7 @@ class TestSummarise:
             "cache read": 4000,
             "output": 20,
         }
+        assert result["turn_input"] == [1110] * 4  # input + cache write + cache read
         assert result["tools"] == {"Read": 2, "Grep": 1, "mcp__bimetri-graph__query": 1}
         assert result["graph_calls"] == 1
         assert result["distinct_reads"] == 1
@@ -121,11 +130,46 @@ class TestSummarise:
         commands = stats.summarise([path])["commands"]
         assert commands == ["ToolSearch: select:graph_query", "ls"]
 
+    def test_lists_every_call_with_its_turn_and_context_chars(self, tmp_path):
+        path = write(
+            tmp_path / "a.jsonl",
+            [
+                prompt(run_prompt(1)),
+                # One response with two calls: one turn.
+                reply(
+                    "m1",
+                    [
+                        tool("Read", "t1", file_path="/A.java", offset=10, limit=40),
+                        tool("Bash", "t2", command="ls  src"),
+                    ],
+                    "2026-11-10T10:00:01Z",
+                ),
+                result("t1", "x" * 1500),
+                result("t2", [{"type": "text", "text": "abc"}]),
+                reply(
+                    "m2",
+                    [tool("mcp__bimetri-graph__graph_read", "t3", path="A.java")],
+                    "2026-11-10T10:00:09Z",
+                ),
+                result("t3", "refused", error=True),
+            ],
+        )
+        result_ = stats.summarise([path])
+        assert [(c["turn"], c["tool"], c["chars"], c["error"]) for c in result_["calls"]] == [
+            (1, "Read", 1500, False),
+            (1, "Bash", 3, False),
+            (2, "mcp__bimetri-graph__graph_read", 7, True),
+        ]
+        assert result_["calls"][0]["detail"] == "/A.java (offset 10, limit 40)"
+        assert result_["calls"][2]["detail"] == '{"path": "A.java"}'
+        assert result_["context"] == {"Read": 1500, "mcp__bimetri-graph__graph_read": 7, "Bash": 3}
+        assert result_["parallel"] == 1
+
     def test_empty_transcript(self, tmp_path):
         path = write(tmp_path / "a.jsonl", [])
         result = stats.summarise([path])
         assert result["duration"] == 0.0 and result["tools"] == {} and result["responses"] == 0
-        assert result["commands"] == []
+        assert result["commands"] == [] and result["calls"] == [] and result["parallel"] == 0
 
 
 class TestReport:
@@ -141,10 +185,11 @@ class TestReport:
         assert stats.report(5, tmp_path) == 0
         out = capsys.readouterr().out
         assert f"run 5: {main} (+1 subagent transcripts)" in out
-        assert "duration 30.0s, API responses 2" in out
+        assert "duration 30.0s, API responses (turns) 2" in out
+        assert "context per turn (tokens): avg 1110, max 1110" in out
         assert "graph calls 1" in out
 
-    def test_prints_bash_commands_cut_to_width(self, tmp_path, capsys):
+    def test_prints_calls_cut_to_width(self, tmp_path, capsys):
         long = "grep " + "x" * 300
         write(
             tmp_path / "p" / "s.jsonl",
@@ -154,8 +199,9 @@ class TestReport:
             ],
         )
         stats.report(5, tmp_path)
-        line = next(ln for ln in capsys.readouterr().out.splitlines() if ln.startswith("  $ "))
-        assert len(line) == 4 + stats.COMMAND_WIDTH and line.endswith("...")
+        line = next(ln for ln in capsys.readouterr().out.splitlines() if "grep xxx" in ln)
+        assert line.startswith("     1 Bash                  0  grep x")
+        assert len(line) == 32 + stats.COMMAND_WIDTH and line.endswith("...")
 
     def test_says_when_this_worker_did_not_run_it(self, tmp_path, capsys):
         assert stats.report(5, tmp_path) == 0
@@ -175,7 +221,9 @@ class TestShellScript:
     def test_stats_runs_the_stats_program_as_the_worker_user(self):
         done = self.run("--dry-run", "stats", "74", "h1", "h2")
         assert done.returncode == 0
-        expected = "runuser -u coder -- python3 -c <scripts/bimetri/_agent_run_stats.py> stats 74"
+        expected = (
+            "runuser -u coder -- python3 -c <scripts/bimetri/_agent_run_stats_codex.py> stats 74"
+        )
         assert done.stdout.count(expected) == 2
 
     def test_stats_needs_a_numeric_run_id(self):
