@@ -31,6 +31,8 @@ from backend.worker.phases._bimetri_etiket import (
     inceleme_istendi,
     pr_acilis_etiketleri,
 )
+from backend.worker.phases._bimetri_human_commits_io import reverted_human_commits
+from backend.worker.phases._bimetri_human_commits_text import guard_comment
 from backend.worker.phases._bimetri_oto import OTO_YORUM, oto_tur_karari
 from backend.worker.phases._bimetri_soru import acik_soru, ajan_raporu, kosu_soru_karari
 from backend.worker.phases._bimetri_test_round import TEST_ROUND_PREFIX, only_test_findings
@@ -96,6 +98,10 @@ async def run(
             raise RuntimeError(
                 "Duzeltme kosusu: ajan degisiklik birakmadi, PR dalina push edilmedi"
             )
+        # bimetri yamasi: duzeltme insan commit'lerini geri aliyor mu (push'tan once; ihlalde push yok)
+        await _bimetri_insan_korumasi(
+            task_run, session, _git, _cwd, pr_branch, meta, int(pr_number)
+        )
         # bimetri yamasi: duzeltme test dosyalarina dokundu mu (push'tan once; sonra origin/<dal> ilerler)
         import re as _re
 
@@ -517,6 +523,55 @@ async def _bimetri_pr_yorumu(task_run: TaskRun, session: AsyncSession, n: int, g
         await broadcaster.log(
             task_run.id, f"PR'a yorum yazilamadi: {exc}", level="warning", phase="finalization"
         )
+
+
+async def _bimetri_insan_korumasi(
+    task_run: TaskRun, session: AsyncSession, git, cwd: str, pr_branch: str, meta: dict, n: int
+) -> None:
+    """Duzeltme insan commit'lerinin satirlarini geri aliyorsa push etmeden zinciri durdurur."""
+    base = meta.get("pr_base_branch") or task_run.default_branch or "main"
+    try:
+        hits = await reverted_human_commits(git, cwd, base, pr_branch)
+    except Exception as exc:
+        await broadcaster.log(
+            task_run.id,
+            f"Insan commit korumasi calismadi: {exc}",
+            level="warning",
+            phase="finalization",
+        )
+        return
+    if not hits:
+        return
+    # push edilmeyen duzeltme calisma alaniyla birlikte silinmesin: yan dalda beklesin
+    held: str | None = f"agentickode/held-fix/pr-{n}-run-{task_run.id}"
+    base_sha = ""
+    try:
+        base_sha = (await git.run_git(["rev-parse", f"origin/{pr_branch}"], cwd=cwd)).stdout.strip()
+        await _push_to_pr_branch(task_run, f"HEAD:refs/heads/{held}", session)
+    except Exception as exc:
+        await broadcaster.log(
+            task_run.id,
+            f"Bekletilen duzeltme yan dala push edilemedi: {exc}",
+            level="warning",
+            phase="finalization",
+        )
+        held = None
+    await _bimetri_pr_yorumu(
+        task_run,
+        session,
+        n,
+        duzeltme_govdesi(
+            task_run,
+            "Düzeltme push edilmedi: insan commit'lerine dokunuyordu",
+            guard_comment(hits, pr_branch, held, base_sha),
+        ),
+    )
+    raise RuntimeError(
+        "Duzeltme insan commit'lerini geri aliyordu ("
+        + ", ".join(f"{c.sha[:10]}: {', '.join(list(p)[:3])}" for c, p in hits[:3])
+        + "); PR dalina push edilmedi"
+        + (f", {held} dalinda bekliyor" if held else "")
+    )
 
 
 async def _bimetri_test_finalize(

@@ -129,7 +129,7 @@ class TestInsanIstekleri:
         ):
             ek = await kapsam.kapsam_eki(run, None, "duzeltme")
         assert ek.startswith("\n\n## PR'da insanın istekleri")
-        assert "bir insan istemişse geri alma" in ek
+        assert "bir insan istemişse ya da bir insan commit'i getirmişse geri alma" in ek
 
     async def test_comment_fetch_failure_is_ignored(self, make_task_run):
         run = _run(make_task_run, task_source_meta={"pr_number": 6})
@@ -142,11 +142,40 @@ class TestReviewScope:
     """bimetri patch (loop efficiency item 4): review stays within the issue's scope."""
 
     def test_unrequested_improvements_go_under_out_of_scope(self):
-        rules = kapsam._INCELEME_KURALLARI
+        rules = kapsam.REVIEW_SCOPE_RULES
         assert "istemediği iyileştirmeleri" in rules
         assert "bulgu olarak yazma; '### Kapsam dışı' başlığına yaz" in rules
 
     def test_undoing_an_earlier_round_request_is_not_critical(self):
-        rules = kapsam._INCELEME_KURALLARI
+        rules = kapsam.REVIEW_SCOPE_RULES
         assert "Önceki bir inceleme turunda istenip yapılmış" in rules
         assert "kritik değildir: en çok 'düşük' yaz, Sonuç'u etkilemez" in rules
+
+
+class TestInsanCommitleri:
+    async def _ek(self, make_task_run, tur):
+        run = _run(make_task_run, description="", task_source_meta={"pr_number": 10})
+        commits = AsyncMock(return_value="\n\n## PR dalındaki insan commit'leri (PR #10)\n")
+        with (
+            patch.object(kapsam, "_istekler_eki", new=AsyncMock(return_value="")),
+            patch.object(kapsam, "human_commits_eki", new=commits),
+        ):
+            return await kapsam.kapsam_eki(run, None, tur), commits
+
+    async def test_review_gets_human_commits_and_rule(self, make_task_run):
+        ek, commits = await self._ek(make_task_run, "inceleme")
+        commits.assert_awaited_once()
+        assert ek.startswith("\n\n## PR dalındaki insan commit'leri (PR #10)")
+        assert "insan commit'leri' bölümündeki commit'ler birlikte tanımlar" in ek
+        assert "onlar için 'Kapsam dışı değişiklik' ya da 'geri alınmalı' bulgusu yazma" in ek
+
+    async def test_fix_gets_human_commits_and_rules(self, make_task_run):
+        ek, commits = await self._ek(make_task_run, "duzeltme")
+        commits.assert_awaited_once()
+        assert "satırları geri alma, değiştirme" in ek
+        assert "hem PR yorumlarını hem PR dalındaki insan commit'lerini say" in ek
+
+    async def test_test_run_skips_human_commits(self, make_task_run):
+        ek, commits = await self._ek(make_task_run, "test")
+        commits.assert_not_awaited()
+        assert "insan commit" not in ek

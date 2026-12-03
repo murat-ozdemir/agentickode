@@ -30,7 +30,14 @@ class TestDuzeltmeKosusu:
         await db_session.commit()
 
     async def _calistir(
-        self, db_session, make_task_run, mock_services, git: SahteGit, gp=None, dosyalar=("A.java",)
+        self,
+        db_session,
+        make_task_run,
+        mock_services,
+        git: SahteGit,
+        gp=None,
+        dosyalar=("A.java",),
+        push=None,
     ):
         run = make_task_run(
             pr_url=None,
@@ -53,7 +60,7 @@ class TestDuzeltmeKosusu:
             gp.sahte._base_url,
             gp.sahte._headers,
         )
-        push = AsyncMock()
+        push = push or AsyncMock()
         with (
             patch(
                 "backend.worker.phases.finalization.get_ssh_for_run",
@@ -111,3 +118,62 @@ class TestDuzeltmeKosusu:
         git = SahteGit(diff="src/main/A.java\nmod/src/test/ATest.java")
         with pytest.raises(RuntimeError, match="test dosyalarina dokundu"):
             await self._calistir(db_session, make_task_run, mock_services, git)
+
+    async def _insan_geri_alma(self, db_session, make_task_run, mock_services, push_hatasi=None):
+        from tests.unit.test_bimetri_human_commits import FIX_REVERTS, HUMAN_SHOW, LOG
+
+        git = SahteGit(
+            extra={
+                "log --no-merges": LOG,
+                "show --format=": HUMAN_SHOW,
+                "diff -U0": FIX_REVERTS,
+                "rev-parse": "c" * 40,
+            }
+        )
+        gp = AsyncMock()
+        push = AsyncMock(side_effect=push_hatasi)
+        with pytest.raises(RuntimeError, match="insan commit'lerini geri aliyordu") as hata:
+            await self._calistir(db_session, make_task_run, mock_services, git, gp=gp, push=push)
+        return git, gp, push, str(hata.value)
+
+    async def test_reverting_human_commit_holds_fix_on_side_branch(
+        self, db_session, make_task_run, mock_services
+    ):
+        git, gp, push, hata = await self._insan_geri_alma(db_session, make_task_run, mock_services)
+        held = push.await_args.args[1]
+        assert held.startswith("HEAD:refs/heads/agentickode/held-fix/pr-5-run-")
+        push.assert_awaited_once()  # PR dalina push yok, yalniz yan dal
+        gp.remove_label.assert_not_awaited()  # zincir ilerlemedi
+        govde = gp.post_pr_comment.await_args.args[2]
+        assert govde.startswith("## Düzeltme push edilmedi: insan commit'lerine dokunuyordu")
+        assert "**`aaaaaaaaaaaa1`** Gelistirici: chore: portlet modulleri" in govde
+        assert "pom.xml\n- 11: <module>portlet-a</module>" in govde
+        dal = held.removeprefix("HEAD:refs/heads/")
+        assert f"git cherry-pick {'c' * 40}..origin/{dal}" in govde
+        assert "git push origin feature/x" in govde
+        assert "ai-test` koy" not in govde  # test korumasinin talimati burada gecersiz
+        assert "dalinda bekliyor" in hata
+        log_args = next(a for a in git.komutlar if "log" in a)
+        assert log_args[-1] == "origin/main..origin/feature/x"
+
+    async def test_side_branch_push_failure_still_stops_and_says_so(
+        self, db_session, make_task_run, mock_services
+    ):
+        _, gp, _, hata = await self._insan_geri_alma(
+            db_session, make_task_run, mock_services, push_hatasi=RuntimeError("x")
+        )
+        govde = gp.post_pr_comment.await_args.args[2]
+        assert "yan dala da kaydedilemedi" in govde
+        assert "bekliyor" not in hata
+
+    async def test_agent_commits_do_not_trigger_human_guard(
+        self, db_session, make_task_run, mock_services
+    ):
+        git = SahteGit(
+            extra={
+                "log --no-merges": "b2\x1fagentickode@localhost\x1fAgenticKode\x1ffix\n",
+                "diff -U0": "x",
+            }
+        )
+        _, push = await self._calistir(db_session, make_task_run, mock_services, git)
+        push.assert_awaited_once()

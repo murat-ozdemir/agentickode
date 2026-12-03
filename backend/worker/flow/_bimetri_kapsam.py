@@ -11,6 +11,7 @@ disi dosyalari degistirir. Issue Gitea'dan okunur; okunamazsa yalnizca kurallar 
 Kapsami PR'da insanin yazdigi istekler de genisletir (ornek: "bir de .env.example ekle").
 pr_fetch yalnizca resmi incelemeleri (/pulls/N/reviews) alir, PR yorumlari incelemeye
 hic gitmez; bu yuzden insan yorumlari (bot ve yalniz komut olanlar haric) ayrica eklenir.
+PR dalina insanin attigi commit'ler de ayni agirlikta eklenir (_bimetri_human_commits).
 """
 
 import contextlib
@@ -20,60 +21,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.models import TaskRun
 from backend.worker.flow._bimetri_agent_rules import OPEN_QUESTION_RULES
+from backend.worker.flow._bimetri_kapsam_rules import (
+    FIX_SCOPE_RULES,
+    REVIEW_SCOPE_RULES,
+    TEST_SCOPE_RULES,
+)
+from backend.worker.phases._bimetri_human_commits_io import human_commits_eki
 
 _CLOSES_RX = re.compile(r"(?i)\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s+#(\d+)")
 _GOVDE_SINIRI = 6000
 _YORUM_SINIRI = 1500
 _YORUMLAR_SINIRI = 5000
-
-_INCELEME_KURALLARI = (
-    "\n## Kapsam kuralları (yukarıdakilerden önceliklidir)\n"
-    "- Kapsamı bağlı issue (yoksa PR açıklaması) ve 'PR'da insanın istekleri' bölümündeki "
-    "yorumlar birlikte tanımlar; PR'da hangi dosyaların değiştiği kapsamı genişletmez. Bu "
-    "ikisinde açıkça istenen ya da yasaklanan şeyleri kusur sayma (ör. 'mevcut koda bağlama' "
-    "denmişse sınıfın hiçbir yerden çağrılmaması bulgu değildir).\n"
-    "- PR yorumunda insanın istediği dosya ya da değişiklik kapsam içidir; issue'da geçmese de "
-    "onu 'Kapsam dışı değişiklik' sayma, içeriğini normal incele.\n"
-    "- Issue'nun ve insan isteklerinin gerektirmediği her dosya ya da davranış değişikliği için "
-    "(önceki otomatik düzeltmelerin yaptıkları dahil) tek bulgu yaz: '**kritik** — Kapsam dışı "
-    "değişiklik: <dosya> hedef daldaki hâline döndürülmeli'. Bu bulgu Sonuç'u 'Değişiklik "
-    "gerekli' yapar. O dosyanın içeriği hakkında başka bulgu ya da öneri yazma.\n"
-    "- Kapsam içi koda dair olmayan diğer gözlemleri ayrı '### Kapsam dışı' başlığı altında yaz; "
-    "bunlar Sonuç satırını etkilemez.\n"
-    "- Kapsam içi kodda da issue'nun ve insan isteklerinin istemediği iyileştirmeleri (stil, "
-    "adlandırma, başka bir tasarım, ek doğrulama, ek test) bulgu olarak yazma; '### Kapsam dışı' "
-    "başlığına yaz.\n"
-    "- Önceki bir inceleme turunda istenip yapılmış bir değişikliği geri almak ya da tersine "
-    "çevirmek kritik değildir: en çok 'düşük' yaz, Sonuç'u etkilemez. Önceki istek bir kabul "
-    "kriterini bozuyorsa bulguyu o kriter üzerinden yaz.\n"
-    "- Doğrulayamadığın varsayımları bulgu olarak yazma; gerekirse Öneriler'de soru olarak sor.\n"
-    "- İnsanın PR yorumundaki talimatlar (ör. bir dosya eklenmesi ya da bir değişikliğin geri "
-    "alınması) yapılmadıysa ya da sonradan geri alındıysa kapsam içi bulgu olarak yaz.\n"
-)
-_DUZELTME_KURALLARI = (
-    "\n## Kapsam kuralları (yukarıdakilerden önceliklidir)\n"
-    "- Yalnızca bağlı issue kapsamındaki ve insanın PR yorumlarında açıkça istediği sorunları "
-    "düzelt.\n"
-    "- 'Kapsam dışı değişiklik' bulgusunda dosyayı yalnızca hedef daldaki hâline döndür: "
-    "`git checkout origin/{base} -- <dosya>` (hedef dalda yoksa `git rm <dosya>`). O dosyada "
-    "başka değişiklik yapma, iyileştirme deneme.\n"
-    "- Bulgu bir dosyayı kapsam dışı saysa da o dosyayı ya da değişikliği 'PR'da insanın "
-    "istekleri' bölümünde bir insan istemişse geri alma; son mesajında bunu nedeniyle yaz.\n"
-    "- '### Kapsam dışı' başlığındaki bulgular ile 'doğrulanamadı', 'olabilir' gibi tahmine "
-    "dayalı bulgular için kod değiştirme; son mesajında atladıklarını ve nedenini yaz.\n"
-    "- Yorumu yazan insan açıkça istemedikçe issue'nun gerektirmediği dosyalara dokunma ve "
-    "mevcut davranışı değiştirme (yukarıdaki geri alma dışında).\n"
-)
-_TEST_KURALLARI = (
-    "\n## Kapsam kuralları (yukarıdakilerden önceliklidir)\n"
-    "- Beklenen davranışı bağlı issue ve 'PR'da insanın istekleri' bölümü tanımlar; testleri "
-    "koda göre değil bunlara göre yaz.\n"
-    "- Kod issue ile çelişiyorsa testi issue'ya göre yaz, kalmasına izin ver ve raporla.\n"
-    "- PR'daki mevcut bir testin beklediği değer issue ile çelişiyorsa testi issue'ya göre "
-    "güncelle (yalnızca `src/test/**`); raporda hangi testi neden değiştirdiğini yaz.\n"
-    "- Issue ilgili kuralı açıkça tanımlamıyorsa hiçbir testi değiştirme; aşağıdaki açık "
-    "soru kuralını uygula.\n"
-)
 
 
 def _issue_no(run: TaskRun) -> int | None:
@@ -157,11 +115,11 @@ async def _istekler_eki(run: TaskRun, session: AsyncSession) -> str:
 async def kapsam_eki(run: TaskRun, session: AsyncSession, tur: str) -> str:
     """Prompt'a eklenecek bagli issue bolumu + kurallar. tur: 'inceleme' | 'test' | 'duzeltme'."""
     if tur == "inceleme":
-        kurallar = _INCELEME_KURALLARI
+        kurallar = REVIEW_SCOPE_RULES
     elif tur == "test":
-        kurallar = _TEST_KURALLARI
+        kurallar = TEST_SCOPE_RULES
     else:
-        kurallar = _DUZELTME_KURALLARI.replace("{base}", run.default_branch or "main")
+        kurallar = FIX_SCOPE_RULES.replace("{base}", run.default_branch or "main")
     kurallar += OPEN_QUESTION_RULES
     n = _issue_no(run)
     issue, hata = None, "Gitea'da okunamadi"
@@ -178,6 +136,8 @@ async def kapsam_eki(run: TaskRun, session: AsyncSession, tur: str) -> str:
 
         await broadcaster.log(run.id, durum, phase="agent")
     istekler = await _istekler_eki(run, session)
+    if tur in ("inceleme", "duzeltme"):
+        istekler += await human_commits_eki(run, session)
     if not issue:
         return istekler + kurallar
     govde = (issue.get("body") or "").strip()[:_GOVDE_SINIRI]

@@ -85,17 +85,29 @@ class SahteGitea:
 class SahteGit:
     """RemoteGitOps yerine: duzeltme kosusunun sordugu git komutlarina sabit yanit."""
 
-    def __init__(self, ahead: str = "1", diff: str = "", mvnw: bool = True):
+    def __init__(
+        self,
+        ahead: str = "1",
+        diff: str = "",
+        mvnw: bool = True,
+        extra: dict[str, str] | None = None,
+    ):
         self.yanit = {
             "status": "",
             "rev-list": ahead,
             "diff": diff,
             "ls-files": "mvnw" if mvnw else "",
         }
+        # komut satirinda gecen parca -> yanit (once bakilir; ornek: "log --no-merges")
+        self.extra = extra or {}
         self.komutlar: list[list[str]] = []
 
     async def run_git(self, args: list[str], cwd: str | None = None):
         self.komutlar.append(args)
+        satir = " ".join(args)
+        for parca, yanit in self.extra.items():
+            if parca in satir:
+                return SimpleNamespace(stdout=yanit)
         return SimpleNamespace(stdout=self.yanit.get(args[0], ""))
 
 
