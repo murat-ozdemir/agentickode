@@ -9,7 +9,7 @@ from typing import ClassVar
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.models import AgentInvocation, TaskRun
+from backend.models import AgentInvocation, TaskRun, WorkspaceServer
 
 
 def _search_filter(search: str):
@@ -82,8 +82,10 @@ class TaskRunRepository:
         order = sort_col.asc() if sort_order == "asc" else sort_col.desc()
 
         q = (
-            select(TaskRun, cost_sq.c.total_cost_usd)
+            select(TaskRun, cost_sq.c.total_cost_usd, WorkspaceServer.name)
             .outerjoin(cost_sq, TaskRun.id == cost_sq.c.run_id)
+            # bimetri: the Runs table shows the server the run ran on
+            .outerjoin(WorkspaceServer, WorkspaceServer.id == TaskRun.workspace_server_id)
             .order_by(order)
             .limit(limit)
             .offset(offset)
@@ -96,6 +98,7 @@ class TaskRunRepository:
         for row in result.all():
             run = row[0]
             run.total_cost_usd = row[1]
+            run.server_name = row[2]
             runs.append(run)
         return runs, total
 

@@ -5,7 +5,7 @@
 // bimetri patch: Task Distribution card — runs per server, agent, model, difficulty, type, outcome.
 import { get } from "./client";
 
-export type DistributionRange = "7d" | "30d" | "all";
+export type DistributionRange = "7d" | "14d" | "30d" | "all";
 export type DistributionDim = "server" | "agent" | "model" | "difficulty" | "type" | "outcome";
 
 export interface DistributionDay {

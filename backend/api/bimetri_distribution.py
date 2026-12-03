@@ -17,7 +17,7 @@ from backend.services import bimetri_run_distribution as dist
 
 router = APIRouter(prefix="/bimetri/analytics", tags=["bimetri"])
 
-RangeKey = Literal["7d", "30d", "all"]
+RangeKey = Literal["7d", "14d", "30d", "all"]
 Dimension = Literal["server", "agent", "model", "difficulty", "type", "outcome"]
 
 

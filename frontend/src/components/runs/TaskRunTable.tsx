@@ -84,7 +84,7 @@ export default function TaskRunTable({ runs, sortBy, sortOrder, onSort }: Props)
               </span>
             </th>
             <th className="py-2.5 pr-4 text-gray-500 font-medium text-xs uppercase tracking-wider">Type</th>
-            <th className="py-2.5 pr-4 text-gray-500 font-medium text-xs uppercase tracking-wider">Phase</th>
+            <th className="py-2.5 pr-4 text-gray-500 font-medium text-xs uppercase tracking-wider">Server</th>
             <th className="py-2.5 pr-4 hidden lg:table-cell text-gray-500 font-medium text-xs uppercase tracking-wider">Mode</th>
             <th className="py-2.5 pr-4 hidden md:table-cell text-gray-500 font-medium text-xs uppercase tracking-wider">
               <span className="inline-flex items-center gap-1"><Clock className="w-3 h-3" />Duration</span>
@@ -130,7 +130,7 @@ export default function TaskRunTable({ runs, sortBy, sortOrder, onSort }: Props)
                   <RunKindBadge kind={r.kind} />
                 </td>
                 <td className="py-2.5 pr-4 text-gray-400">
-                  {r.current_phase ?? "—"}
+                  {r.server_name ?? "—"}
                 </td>
                 <td className="py-2.5 pr-4 hidden lg:table-cell">
                   <span className={`text-[10px] px-1.5 py-0.5 rounded font-medium ${

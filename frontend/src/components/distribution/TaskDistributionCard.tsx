@@ -21,7 +21,7 @@ const COLOR_BY: [DistributionDim, string][] = [
   ["difficulty", "Difficulty"],
   ["type", "Type"],
 ];
-const RANGES: [DistributionRange, string][] = [["7d", "7d"], ["30d", "30d"], ["all", "All"]];
+const RANGES: [DistributionRange, string][] = [["7d", "7d"], ["14d", "14d"], ["30d", "30d"]];
 const GROUPS: [DistributionDim, string, string][] = [
   ["server", "Server", "runs · ok"],
   ["agent", "Agent", "runs"],
@@ -58,7 +58,7 @@ function Pills<T extends string>({ label, options, value, onChange }: {
 
 export default function TaskDistributionCard({ onSelect }: Props) {
   const [dim, setDim] = useState<DistributionDim>("agent");
-  const [range, setRange] = useState<DistributionRange>("all");
+  const [range, setRange] = useState<DistributionRange>("30d");
   const [data, setData] = useState<RunDistribution | null>(null);
   const [error, setError] = useState<string | null>(null);
 

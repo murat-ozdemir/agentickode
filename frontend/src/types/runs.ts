@@ -12,6 +12,8 @@ export interface TaskRun {
   branch_name: string;
   status: string;
   current_phase: string | null;
+  /** bimetri: name of the workspace server the run ran on */
+  server_name?: string | null;
   retry_count: number;
   error_message: string | null;
   pr_url: string | null;

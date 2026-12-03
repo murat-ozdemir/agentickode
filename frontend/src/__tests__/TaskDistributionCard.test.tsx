@@ -9,12 +9,13 @@ import type { RunDistribution } from "../api";
 vi.mock("../api", () => ({ getRunDistribution: vi.fn() }));
 
 import TaskDistributionCard from "../components/distribution/TaskDistributionCard";
+import { historyPoints } from "../utils/chartPoints";
 import { getRunDistribution } from "../api";
 
 const models = ["m1", "m2", "m3", "m4", "m5", "m6", "m7"].map((name, i) => ({ name, count: 7 - i }));
 
 const DATA: RunDistribution = {
-  range: "all",
+  range: "30d",
   total: 28,
   since: "2026-10-26",
   days: [{
@@ -42,7 +43,7 @@ describe("TaskDistributionCard", () => {
     expect(await screen.findByTestId("distribution-total")).toHaveTextContent("28 runs since Oct 26");
     expect(within(screen.getByTestId("distribution-group-server")).getByText("· 93%")).toBeInTheDocument();
     expect(screen.getByText("fix (PR comment)")).toBeInTheDocument();
-    expect(getRunDistribution).toHaveBeenCalledWith("all");
+    expect(getRunDistribution).toHaveBeenCalledWith("30d");
   });
 
   it("shows the top 5 models and expands the rest", async () => {
@@ -60,6 +61,29 @@ describe("TaskDistributionCard", () => {
     await waitFor(() => expect(getRunDistribution).toHaveBeenLastCalledWith("7d"));
   });
 
+  it("offers 7, 14 and 30 day ranges only", async () => {
+    render(<TaskDistributionCard onSelect={vi.fn()} />);
+    await screen.findByTestId("distribution-total");
+    const ranges = within(screen.getByRole("group", { name: "Time range" })).getAllByRole("button");
+    expect(ranges.map((b) => b.textContent)).toEqual(["7d", "14d", "30d"]);
+    fireEvent.click(screen.getByRole("button", { name: "14d" }));
+    await waitFor(() => expect(getRunDistribution).toHaveBeenLastCalledWith("14d"));
+  });
+
+  it("leaves days without runs out of the chart", () => {
+    const by = { server: {}, agent: { codex: 2 }, model: {}, difficulty: {}, type: {}, outcome: {} };
+    const empty = { ...by, agent: {} };
+    const days = [
+      { date: "2026-11-01", total: 2, by },
+      { date: "2026-11-02", total: 0, by: empty },
+      { date: "2026-11-03", total: 2, by },
+    ];
+    expect(historyPoints({ ...DATA, days }, "agent")).toEqual([
+      { date: "11-01", codex: 2 },
+      { date: "11-03", codex: 2 },
+    ]);
+  });
+
   it("switches the Color by dimension without refetching", async () => {
     render(<TaskDistributionCard onSelect={vi.fn()} />);
     await screen.findByTestId("distribution-total");
@@ -74,7 +98,7 @@ describe("TaskDistributionCard", () => {
     render(<TaskDistributionCard onSelect={onSelect} />);
     const group = await screen.findByTestId("distribution-group-agent");
     fireEvent.click(within(group).getByText("codex"));
-    expect(onSelect).toHaveBeenCalledWith({ dim: "agent", value: "codex", range: "all" });
+    expect(onSelect).toHaveBeenCalledWith({ dim: "agent", value: "codex", range: "30d" });
   });
 
   it("does not offer empty rows as filters", async () => {

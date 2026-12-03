@@ -67,6 +67,7 @@ class TestClassify:
 class TestSinceFor:
     def test_ranges(self):
         assert dist.since_for("7d", TODAY) == date(2026, 11, 5)
+        assert dist.since_for("14d", TODAY) == date(2026, 10, 29)
         assert dist.since_for("30d", TODAY) == date(2026, 10, 13)
         assert dist.since_for("all", TODAY) is None
 

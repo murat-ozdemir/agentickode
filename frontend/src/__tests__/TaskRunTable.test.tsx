@@ -54,6 +54,15 @@ describe("TaskRunTable", () => {
     expect(link).toHaveAttribute("href", "/runs/1");
   });
 
+  it("shows the server instead of the phase", () => {
+    const runs = [{ ...baseMockRun, server_name: "worker-2" }, { ...baseMockRun, id: 2, server_name: null }];
+    render(<MemoryRouter><TaskRunTable runs={runs} /></MemoryRouter>);
+    expect(screen.getByText("Server")).toBeInTheDocument();
+    expect(screen.queryByText("Phase")).not.toBeInTheDocument();
+    expect(screen.getByText("worker-2")).toBeInTheDocument();
+    expect(screen.queryByText("coding")).not.toBeInTheDocument();
+  });
+
   it("shows a colored type badge per run kind", () => {
     const runs = (["task", "test", "fix", "review"] as const).map((kind, i) => ({
       ...baseMockRun,

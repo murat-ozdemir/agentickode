@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from typing import Any
 
-RANGES: dict[str, int | None] = {"7d": 7, "30d": 30, "all": None}
+RANGES: dict[str, int | None] = {"7d": 7, "14d": 14, "30d": 30, "all": None}
 DIMENSIONS = ("server", "agent", "model", "difficulty", "type", "outcome")
 
 NO_SERVER = "no server"

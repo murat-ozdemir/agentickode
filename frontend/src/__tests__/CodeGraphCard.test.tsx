@@ -10,6 +10,7 @@ vi.mock("../api", () => ({ getGraphUsage: vi.fn() }));
 
 import CodeGraphCard from "../components/graph/CodeGraphCard";
 import { compact } from "../components/graph/graphFormat";
+import { savedPoints } from "../utils/chartPoints";
 import { getGraphUsage } from "../api";
 
 const sums = (runs: number, calls: number, saved: number, pct: number) => ({
@@ -83,6 +84,28 @@ describe("CodeGraphCard", () => {
     fireEvent.click(screen.getByRole("button", { name: "30d" }));
     await waitFor(() => expect(getGraphUsage).toHaveBeenLastCalledWith("30d"));
     expect(screen.getByRole("button", { name: "30d" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("offers 7, 14 and 30 day ranges only", async () => {
+    render(<CodeGraphCard />);
+    await screen.findByTestId("graph-tiles");
+    const ranges = within(screen.getByRole("group", { name: "Time range" })).getAllByRole("button");
+    expect(ranges.map((b) => b.textContent)).toEqual(["7d", "14d", "30d"]);
+    fireEvent.click(screen.getByRole("button", { name: "14d" }));
+    await waitFor(() => expect(getGraphUsage).toHaveBeenLastCalledWith("14d"));
+  });
+
+  it("leaves days without graph use out of the chart", () => {
+    const days = [
+      { date: "2026-11-27", saved_tokens: 0 },
+      { date: "2026-11-28", saved_tokens: -400 },
+      { date: "2026-11-29", saved_tokens: 0 },
+      { date: "2026-12-02", saved_tokens: 450_000 },
+    ];
+    expect(savedPoints(days)).toEqual([
+      { date: "11-28", saved: -400 },
+      { date: "12-02", saved: 450_000 },
+    ]);
   });
 
   it("shows the error", async () => {

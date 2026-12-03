@@ -2,8 +2,10 @@
 // Licensed under AGPLv3. See LICENSE file.
 // Commercial licensing: info@mechemsi.com
 
-// bimetri patch: runs per UTC day, stacked by the "Color by" dimension.
+// bimetri patch: runs per UTC day, stacked by the "Color by" dimension. Days without runs are
+// left out, so the bars show only the days that had data.
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { historyPoints } from "../../utils/chartPoints";
 import type { DistributionDim, RunDistribution } from "../../api";
 import { seriesColor } from "./distributionColors";
 
@@ -23,7 +25,7 @@ export default function DistributionHistory({ data, dim }: Props) {
   const series = data.groups[dim]
     .map((item, i) => ({ name: item.name, color: seriesColor(dim, item.name, i), count: item.count }))
     .filter((s) => s.count > 0);
-  const points = data.days.map((d) => ({ date: d.date.slice(5), ...d.by[dim] }));
+  const points = historyPoints(data, dim);
 
   return (
     <figure className="m-0 flex-1 min-w-0 flex flex-col bg-gray-950/60 border border-gray-800/60 rounded-lg p-4" data-testid="distribution-history">
@@ -48,7 +50,7 @@ export default function DistributionHistory({ data, dim }: Props) {
               <YAxis tick={{ fontSize: 10, fill: "#9ca3af" }} width={28} allowDecimals={false} />
               <Tooltip contentStyle={tooltipStyle} cursor={{ fill: "#1f2937" }} />
               {series.map((s) => (
-                <Bar key={s.name} dataKey={s.name} stackId="runs" fill={s.color} isAnimationActive={false} />
+                <Bar key={s.name} dataKey={s.name} stackId="runs" fill={s.color} isAnimationActive={false} maxBarSize={48} />
               ))}
             </BarChart>
           </ResponsiveContainer>

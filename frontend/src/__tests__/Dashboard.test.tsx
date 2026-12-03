@@ -39,7 +39,7 @@ vi.mock("../api", () => ({
     totals: { runs: 0, calls: 0, saved_tokens: 0, saved_usd: 0, returned_chars: 0, full_chars: 0, saved_pct: null },
   }),
   getRunDistribution: vi.fn().mockResolvedValue({
-    range: "all", total: 1, since: "2026-11-11",
+    range: "30d", total: 1, since: "2026-11-11",
     days: [{ date: "2026-11-11", total: 1, by: { agent: { codex: 1 } } }],
     groups: {
       server: [], agent: [{ name: "codex", count: 1 }], model: [],
@@ -92,7 +92,7 @@ describe("Dashboard", () => {
     const group = await screen.findByTestId("distribution-group-agent");
     fireEvent.click(within(group).getByText("codex"));
     await waitFor(() =>
-      expect(lastRunsQuery()).toMatchObject({ dist_dim: "agent", dist_value: "codex", dist_range: "all" }),
+      expect(lastRunsQuery()).toMatchObject({ dist_dim: "agent", dist_value: "codex", dist_range: "30d" }),
     );
     fireEvent.click(screen.getByTestId("distribution-filter"));
     await waitFor(() => expect(lastRunsQuery()).toMatchObject({ dist_dim: undefined }));

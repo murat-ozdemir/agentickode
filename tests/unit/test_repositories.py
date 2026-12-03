@@ -125,6 +125,20 @@ class TestTaskRunSearch:
         assert total == 2
         assert len(runs) == 1
 
+    async def test_lists_the_server_name(self, db_session, make_task_run):
+        from backend.models import WorkspaceServer
+
+        repo, seeded = await self._seed(db_session, make_task_run)
+        server = WorkspaceServer(name="worker-2", hostname="10.0.0.2", port=22, username="root")
+        db_session.add(server)
+        await db_session.commit()
+        seeded[0].workspace_server_id = server.id
+        await db_session.commit()
+        runs, _ = await repo.list_runs()
+        names = {r.id: r.server_name for r in runs}
+        assert names[seeded[0].id] == "worker-2"
+        assert names[seeded[1].id] is None
+
 
 class TestProjectConfigRepository:
     async def test_list_all_empty(self, db_session):

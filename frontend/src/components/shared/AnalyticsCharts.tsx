@@ -99,7 +99,7 @@ export default function AnalyticsCharts({
           icon={<Clock className="w-5 h-5" />}
         />
         <MetricCard
-          label="Total Runs"
+          label="Total Runs (14D)"
           value={String(data.total_runs)}
           icon={<Activity className="w-5 h-5" />}
         />

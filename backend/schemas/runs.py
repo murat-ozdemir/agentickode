@@ -28,6 +28,8 @@ class TaskRunOut(BaseModel):
     parent_run_id: int | None = None
     flow_prompt_id: int | None = None
     total_cost_usd: float | None = None
+    # bimetri: name of the workspace server the run ran on (Runs table "Server" column)
+    server_name: str | None = None
     execution_mode: str = "structured"
     created_at: datetime
     updated_at: datetime

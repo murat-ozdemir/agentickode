@@ -12,7 +12,7 @@ import GraphSavedChart from "./GraphSavedChart";
 import GraphWorkerTable from "./GraphWorkerTable";
 import { compact, pct, savedTone } from "./graphFormat";
 
-const RANGES: [DistributionRange, string][] = [["7d", "7d"], ["30d", "30d"], ["all", "All"]];
+const RANGES: [DistributionRange, string][] = [["7d", "7d"], ["14d", "14d"], ["30d", "30d"]];
 
 function Tile({ label, value, note, tone = "" }: { label: string; value: string; note: string; tone?: string }) {
   return (
