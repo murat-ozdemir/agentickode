@@ -33,6 +33,8 @@ class QuotaCreditsOut(BaseModel):
     currency: str | None = None
     used_percent: float | None = None
     limit_reached: bool = False
+    disabled_reason: str | None = None  # why Anthropic turned them off, e.g. out_of_credits
+    can_pay: bool | None = None  # whether credits can pay for a run now; None = not reported
 
 
 class QuotaWorkerOut(BaseModel):

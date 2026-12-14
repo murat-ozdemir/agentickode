@@ -27,6 +27,7 @@ workers show as "N issue(s)" in the header. Refresh probes all workers at once. 
 | `backend/services/bimetri_agent_quota/service.py` | `collect` (account ↔ worker mapping), `summary` |
 | `backend/worker/bimetri_agent_quota_scheduler.py`, `backend/api/bimetri_agent_quotas.py` | Poll loop; `GET /api/bimetri/agent-quotas`, `POST /sync` |
 | `alembic/versions/049_bimetri_agent_quota_credits.py`, `backend/services/bimetri_agent_quota/claude_extras.py`, `frontend/src/components/shared/CreditsLine.tsx` | Claude usage credits (`credits` JSON column) and model-scoped limits |
+| `backend/worker/flow/_bimetri_kredi.py` | Stops a credit-only model (Fable on Pro) before the agent call while credits cannot pay |
 | `frontend/src/components/shared/AgentQuotaStrip.tsx`, `AgentQuotaCard.tsx`, `QuotaBar.tsx`, `quotaFormat.ts`, `hooks/useAgentQuotas.ts` | Strip, card, bar, colour/pace/countdown helpers, 60 s poll |
 
 ## How It Works
@@ -50,6 +51,17 @@ workers show as "N issue(s)" in the header. Refresh probes all workers at once. 
   of the same account in the same round. Accounts with no workers are hidden.
 - **Staleness**: readings are up to one poll old; a window whose reset passed since then is shown
   at 0 %.
+- **Usage credits (2026-12-14)**: `credits_of()` also keeps credits Anthropic turned off
+  (`disabled_reason`, e.g. `out_of_credits`, or `credits_ever_enabled`), plus `can_pay` from
+  `extra_usage.credits_can_pay` (`"no"` → false, anything else unknown). Before, credits that were
+  off and at $0 were dropped, so a Pro account whose Fable run failed with "You're out of usage
+  credits" showed no credit line at all. The card shows a red "Usage credits off: …" note.
+- **Credit-only model guard**: `backend/worker/flow/_bimetri_kredi.py::credit_block` runs in the
+  executor after the model is chosen and before the start note / agent call. A Claude run whose
+  model is credit-only on the account's plan (`CREDIT_ONLY_MODELS`: Fable on `pro`) fails with the
+  `KREDI_ONEK` reason when the stored credits say they cannot pay (`can_pay` false, spend cap
+  reached, or off with a reason). Before failing it runs `collect()` once, so credits added since
+  the last poll let the run start. No credit data, other plans and other models are not blocked.
 
 ## Notes
 

@@ -36,6 +36,7 @@ from backend.worker.flow._bimetri_graph_pack import context_pack, task_text
 from backend.worker.flow._bimetri_hafiza import hafiza_eki
 from backend.worker.flow._bimetri_iptal import was_cancelled
 from backend.worker.flow._bimetri_kapsam import kapsam_eki
+from backend.worker.flow._bimetri_kredi import credit_block
 from backend.worker.flow._bimetri_olay import run_event_payload
 from backend.worker.flow._bimetri_previous_run import (
     LAST_MESSAGE_CHARS,
@@ -382,6 +383,15 @@ async def execute_flow_prompt(
             f"model: {model or 'ajanin varsayilani'}, effort: {effort or 'modelin varsayilani'}",
             phase="agent",
         )
+        # bimetri patch: a credit-only model (Fable on Pro) with credits off fails here, no call
+        _kredi = await credit_block(
+            session,
+            run.workspace_server_id,
+            getattr(resolved.adapter, "agent_name", agent_name),
+            model,
+        )
+        if _kredi:
+            raise RuntimeError(_kredi)
         # bimetri patch: which run started, why and on which agent, on the PR (or issue)
         await announce_start(
             run, session, getattr(resolved.adapter, "agent_name", agent_name), model, effort

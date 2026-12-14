@@ -85,7 +85,47 @@ class TestClaudeCredits:
             "currency": "USD",
             "used_percent": 24.8,
             "limit_reached": False,
+            "disabled_reason": None,
+            "can_pay": None,
         }
+
+    def test_credits_turned_off_by_anthropic_are_kept_with_the_reason(self):
+        # shape seen on a Pro account whose Fable run got "You're out of usage credits"
+        spend = {
+            "enabled": False,
+            "disabled_reason": "out_of_credits",
+            "used": _usd(0),
+            "limit": _usd(500),
+            "percent": 0,
+        }
+        extra = {
+            "is_enabled": False,
+            "monthly_limit": 500,
+            "used_credits": 0.0,
+            "utilization": 0.0,
+            "currency": "USD",
+            "decimal_places": 2,
+            "disabled_reason": "out_of_credits",
+            "credits_can_pay": "no",
+            "credits_ever_enabled": True,
+            "spend_limit_reached": False,
+        }
+        credits = ClaudeQuotaAdapter().parse(_usage(spend=spend, extra_usage=extra)).credits
+        assert credits == {
+            "enabled": False,
+            "used": 0.0,
+            "limit": 5.0,
+            "balance": None,
+            "currency": "USD",
+            "used_percent": 0.0,
+            "limit_reached": False,
+            "disabled_reason": "out_of_credits",
+            "can_pay": False,
+        }
+
+    def test_unknown_can_pay_value_is_not_guessed(self):
+        extra = {"is_enabled": True, "credits_can_pay": {"x": 1}}
+        assert ClaudeQuotaAdapter().parse(_usage(extra_usage=extra)).credits["can_pay"] is None  # type: ignore[index]
 
     def test_falls_back_to_extra_usage_in_minor_units(self):
         extra = {

@@ -105,6 +105,33 @@ describe("AgentQuotaStrip", () => {
     expect(screen.getByTestId("quota-credits-fill").dataset.tone).toBe("ok");
   });
 
+  it("shows credits Anthropic turned off, with the reason", async () => {
+    vi.mocked(getAgentQuotas).mockResolvedValue(summary({
+      accounts: [account({
+        provider: "claude", plan: "pro",
+        credits: credits({
+          enabled: false, used: 0, limit: 5, balance: null, used_percent: 0,
+          disabled_reason: "out_of_credits", can_pay: false,
+        }),
+      })],
+    }));
+    render(<AgentQuotaStrip />);
+    expect(await screen.findByTestId("quota-credits-amount")).toHaveTextContent("$0.00 / $5.00");
+    expect(screen.getByTestId("quota-credits-off")).toHaveTextContent(
+      "Usage credits off: out of credits — credit-only models (Fable) can't run",
+    );
+    expect(screen.getByTestId("quota-credits").title).toContain("reason: out_of_credits");
+  });
+
+  it("has no off note while credits are on", async () => {
+    vi.mocked(getAgentQuotas).mockResolvedValue(summary({
+      accounts: [account({ provider: "claude", credits: credits() })],
+    }));
+    render(<AgentQuotaStrip />);
+    await screen.findByTestId("quota-credits");
+    expect(screen.queryByTestId("quota-credits-off")).toBeNull();
+  });
+
   it("marks an account past its limit but running on credits in amber", async () => {
     vi.mocked(getAgentQuotas).mockResolvedValue(summary({
       accounts: [account({

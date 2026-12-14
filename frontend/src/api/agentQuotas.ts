@@ -24,6 +24,10 @@ export interface QuotaCredits {
   currency: string | null;
   used_percent: number | null;
   limit_reached: boolean;
+  /** Why Anthropic turned them off, e.g. "out_of_credits"; null while on. */
+  disabled_reason?: string | null;
+  /** Whether credits can pay for a run now; null = not reported. */
+  can_pay?: boolean | null;
 }
 
 export interface QuotaWorker {

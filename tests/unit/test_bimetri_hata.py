@@ -66,6 +66,16 @@ class TestCliHataNedeni:
             f"Model kullanım kredisi istiyor (claude): {self._KREDI}"
         )
 
+    def test_claude_out_of_usage_credits(self):
+        # run #535: Fable on Pro with credits off; was reported as a plain CLI error
+        mesaj = (
+            "You're out of usage credits. Switch to another model, or manage usage credits at "
+            "https://claude.ai/settings/usage?from=cc_cli_limit_message, to continue."
+        )
+        assert cli_hata_nedeni("claude", {"output": mesaj}, 1) == (
+            f"Model kullanım kredisi istiyor (claude): {mesaj}"
+        )
+
     @pytest.mark.parametrize(
         "mesaj",
         [

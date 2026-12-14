@@ -73,12 +73,16 @@ def _money(value: object) -> float | None:
     return None
 
 
+# extra_usage.credits_can_pay; only "no" has been seen, other values stay unknown (None)
+_CAN_PAY = {"no": False, "yes": True}
+
+
 def _dict(value: object) -> dict:
     return value if isinstance(value, dict) else {}
 
 
 def credits_of(usage: dict) -> dict | None:
-    """Usage credits that cover work past the plan limits; None while they are off and unused."""
+    """Usage credits that cover work past the plan limits; None when they were never turned on."""
     spend, extra = _dict(usage.get("spend")), _dict(usage.get("extra_usage"))
     used = _money(spend.get("used"))
     places = extra.get("decimal_places")
@@ -89,13 +93,17 @@ def credits_of(usage: dict) -> dict | None:
     ):
         used = round(extra["used_credits"] / 10**places, 2)
     enabled = bool(spend.get("enabled") or extra.get("is_enabled"))
-    if not enabled and not used:
+    reason = spend.get("disabled_reason") or extra.get("disabled_reason")
+    reason = reason if isinstance(reason, str) and reason else None
+    # turned off by Anthropic (e.g. out_of_credits) is shown; never turned on is not
+    if not enabled and not used and not reason and not extra.get("credits_ever_enabled"):
         return None
     limit = _money(spend.get("limit")) or _money(spend.get("cap"))
     percent = spend.get("percent") if spend.get("enabled") else extra.get("utilization")
     if not isinstance(percent, int | float):
         percent = used / limit * 100 if used is not None and limit else None
     currency = _dict(spend.get("used")).get("currency") or extra.get("currency") or "USD"
+    can_pay = extra.get("credits_can_pay")
     return {
         "enabled": enabled,
         "used": used,
@@ -104,4 +112,6 @@ def credits_of(usage: dict) -> dict | None:
         "currency": currency,
         "used_percent": to_percent(percent) if percent is not None else None,
         "limit_reached": bool(extra.get("spend_limit_reached")),
+        "disabled_reason": None if enabled else reason,
+        "can_pay": _CAN_PAY.get(can_pay) if isinstance(can_pay, str) else None,
     }
